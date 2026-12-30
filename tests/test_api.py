@@ -132,3 +132,35 @@ def test_evaluate_endpoint_and_validation(client: TestClient):
 
     results = client.get("/api/evaluate/results").json()
     assert results["count"] == 1
+
+
+def test_unknown_preset_returns_clear_error(client: TestClient):
+    client.post(
+        "/api/presets",
+        json={"name": "Formal", "target_tone": "Formal", "layer_idx": 12, "strength": 1.5},
+    )
+    resp = client.post(
+        "/api/generate",
+        json={"prompt": "Hello", "preset_name": "DoesNotExist"},
+    )
+    assert resp.status_code == 400
+    assert "Unknown preset" in resp.json()["detail"]
+    assert "Formal" in resp.json()["detail"]
+
+
+
+def test_task_accuracy_endpoint_and_persistence(client: TestClient):
+    resp = client.post(
+        "/api/evaluate/task",
+        json={
+            "prompt": "When will the package arrive?",
+            "reference_answer": "The package will arrive on Friday.",
+            "generated_output": "The package will arrive on Friday.",
+            "save": True,
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["evaluation"]["score"] == 1.0
+
+    results = client.get("/api/evaluate/task/results").json()
+    assert results["count"] == 1

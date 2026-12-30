@@ -272,6 +272,52 @@ def list_evaluation_results(
 
 
 # ---------------------------------------------------------------------------
+# Task Accuracy Results
+# ---------------------------------------------------------------------------
+
+def save_task_accuracy_result(
+    result: dict[str, Any], db_path: Path = settings.database_path
+) -> dict[str, Any]:
+    """Persist a task-accuracy heuristic result."""
+    now = _now_iso()
+    with db_session(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO task_accuracy_results (
+                prompt, reference_answer, generated_output, score,
+                sequence_ratio, token_jaccard, method, limitations, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                result["prompt"],
+                result["reference_answer"],
+                result["generated_output"],
+                float(result["score"]),
+                float(result["sequence_ratio"]),
+                float(result["token_jaccard"]),
+                result["method"],
+                result["limitations"],
+                now,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM task_accuracy_results WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+    return dict(row)
+
+
+def list_task_accuracy_results(
+    limit: int = 50, db_path: Path = settings.database_path
+) -> list[dict[str, Any]]:
+    """List saved task-accuracy results ordered newest first."""
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM task_accuracy_results ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
 # Model Config
 # ---------------------------------------------------------------------------
 

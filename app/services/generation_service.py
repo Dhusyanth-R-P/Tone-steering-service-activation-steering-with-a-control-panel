@@ -19,22 +19,41 @@ from app.schemas.request_models import GenerateRequest
 
 def _resolve_steering_config(req: GenerateRequest) -> dict[str, Any]:
     """Resolve effective tone, vector_id, layer_idx, strength, and max_new_tokens."""
+    from app.database.models import list_presets
+
     tone = req.tone or ""
     vector_id = req.vector_id
     layer_idx = req.layer_idx
-    strength = req.strength
+    strength = 1.0 if req.strength is None else req.strength
     max_new_tokens = req.max_new_tokens
 
+    preset = None
     if req.preset_id is not None:
         preset = get_preset(req.preset_id)
         if preset is None:
-            raise ValueError(f"Preset with id={req.preset_id} not found.")
+            available = [f"{p['id']}:{p['name']}" for p in list_presets()]
+            raise ValueError(
+                f"Unknown preset id={req.preset_id}. Available presets: {available or 'none'}"
+            )
+    elif req.preset_name:
+        all_presets = list_presets()
+        preset = next(
+            (p for p in all_presets if p["name"].lower() == req.preset_name.strip().lower()),
+            None,
+        )
+        if preset is None:
+            available = [p["name"] for p in all_presets]
+            raise ValueError(
+                f"Unknown preset '{req.preset_name}'. Available presets: {available or 'none'}"
+            )
+
+    if preset is not None:
         tone = tone or preset["target_tone"]
         vector_id = vector_id or preset.get("vector_id") or None
         if layer_idx is None:
             layer_idx = preset.get("layer_idx")
-        if req.strength == 1.5:  # default value; allow preset override
-            strength = float(preset.get("strength", 1.5))
+        if req.strength is None:
+            strength = float(preset.get("strength", 1.0))
 
     return {
         "tone": tone,
@@ -71,6 +90,8 @@ def run_comparison_generation(
             layer_idx=None,
             strength=0.0,
             temperature=req.temperature,
+            top_p=req.top_p,
+            seed=req.seed,
             do_sample=req.do_sample,
         )
 
@@ -84,6 +105,8 @@ def run_comparison_generation(
             layer_idx=effective_layer,
             strength=cfg["strength"],
             temperature=req.temperature,
+            top_p=req.top_p,
+            seed=req.seed,
             do_sample=req.do_sample,
         )
     elif not req.compare_normal:
@@ -96,6 +119,8 @@ def run_comparison_generation(
             layer_idx=None,
             strength=0.0,
             temperature=req.temperature,
+            top_p=req.top_p,
+            seed=req.seed,
             do_sample=req.do_sample,
         )
 

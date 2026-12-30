@@ -22,7 +22,8 @@
   <main class="container">
     <!-- Navigation Tabs -->
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="playground">Playground &amp; Comparison</button>
+      <button class="tab active" data-tab="dashboard">Home Dashboard</button>
+      <button class="tab" data-tab="playground">Playground &amp; Comparison</button>
       <button class="tab" data-tab="vectors">Vector Builder</button>
       <button class="tab" data-tab="sweep">Layer Sweep</button>
       <button class="tab" data-tab="presets">Presets</button>
@@ -30,8 +31,59 @@
       <button class="tab" data-tab="docs">Docs &amp; Guide</button>
     </nav>
 
-    <!-- TAB 1: Playground & Output Comparison -->
-    <section id="tab-playground" class="tab-panel active">
+    <!-- TAB 1: Home Dashboard -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="dashboard-hero card">
+        <h2>Tone Steering Service</h2>
+        <p>Control language-model tone with real PyTorch activation steering, compare outputs, evaluate changes, and reuse tested presets.</p>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="status-card card">
+          <h3>Backend</h3>
+          <strong id="dashboardBackendStatus">Checking...</strong>
+          <p class="muted-note">FastAPI application connection.</p>
+        </div>
+        <div class="status-card card">
+          <h3>AI Model</h3>
+          <strong id="dashboardModelStatus">Checking...</strong>
+          <p class="muted-note">Qwen model loading status and device.</p>
+        </div>
+        <div class="status-card card">
+          <h3>Available Presets</h3>
+          <strong id="dashboardPresetCount">0</strong>
+          <p class="muted-note">Saved tone configurations.</p>
+        </div>
+        <div class="status-card card">
+          <h3>Recent Generations</h3>
+          <strong id="dashboardHistoryCount">0</strong>
+          <p class="muted-note">Recorded comparison attempts.</p>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <h2>Available Tone Presets</h2>
+          <div id="dashboardPresetList" class="dashboard-list"></div>
+          <button class="btn btn-secondary" data-open-tab="presets">Manage Presets</button>
+        </div>
+        <div class="card">
+          <h2>Recent Activity</h2>
+          <div id="dashboardRecentActivity" class="dashboard-list"></div>
+          <button class="btn btn-secondary" data-open-tab="evaluation">Open History</button>
+        </div>
+      </div>
+
+      <div class="card dashboard-actions">
+        <h2>Quick Actions</h2>
+        <button class="btn btn-primary" data-open-tab="playground">Generate &amp; Compare</button>
+        <button class="btn btn-secondary" data-open-tab="vectors">Build Steering Vector</button>
+        <button class="btn btn-secondary" data-open-tab="sweep">Run Layer Sweep</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: Playground & Output Comparison -->
+    <section id="tab-playground" class="tab-panel">
       <div class="grid-2col">
         <!-- Left: Prompt & Controls -->
         <div class="card">
@@ -73,18 +125,42 @@
             <label for="strengthSlider">
               Steering Strength: <strong id="strengthValue">1.5</strong>
             </label>
-            <input type="range" id="strengthSlider" min="-5" max="5" step="0.25" value="1.5" />
+            <div class="grid-2col-tight">
+              <input type="range" id="strengthSlider" min="-5" max="5" step="0.25" value="1.5" />
+              <input type="number" id="strengthNumber" min="-10" max="10" step="0.25" value="1.5" />
+            </div>
           </div>
 
           <div class="grid-2col-tight">
             <div class="form-group">
               <label for="layerInput">Layer Index</label>
-              <input type="number" id="layerInput" min="0" max="32" value="8" />
+              <input type="number" id="layerInput" min="0" max="32" value="12" />
             </div>
 
             <div class="form-group">
               <label for="maxTokensInput">Max New Tokens</label>
               <input type="number" id="maxTokensInput" min="8" max="512" value="96" />
+            </div>
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="temperatureInput">Temperature (if sampling)</label>
+              <input type="number" id="temperatureInput" min="0" max="2" step="0.1" value="0.7" />
+            </div>
+            <div class="form-group">
+              <label for="topPInput">Top-p (if sampling)</label>
+              <input type="number" id="topPInput" min="0" max="1" step="0.05" value="0.95" />
+            </div>
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="seedInput">Random Seed (optional)</label>
+              <input type="number" id="seedInput" min="0" placeholder="e.g. 42" />
+            </div>
+            <div class="form-group checkbox-align">
+              <label><input type="checkbox" id="doSampleToggle" /> Enable Sampling</label>
             </div>
           </div>
 
@@ -111,6 +187,10 @@
                 <h3>Normal Model Output</h3>
                 <span id="normalMeta" class="badge badge-neutral">Idle</span>
               </div>
+              <div class="btn-row speech-controls">
+                <button id="speakNormalBtn" class="btn btn-secondary btn-sm" disabled>Speak Normal</button>
+                <button id="stopSpeechBtn" class="btn btn-danger btn-sm" disabled>Stop Voice</button>
+              </div>
               <pre id="normalOutput" class="output-content">Normal output will appear here...</pre>
             </div>
 
@@ -119,7 +199,33 @@
                 <h3>Steered Model Output</h3>
                 <span id="steeredMeta" class="badge badge-neutral">Idle</span>
               </div>
+              <div class="btn-row speech-controls">
+                <button id="speakSteeredBtn" class="btn btn-secondary btn-sm" disabled>Speak Steered</button>
+              </div>
               <pre id="steeredOutput" class="output-content">Steered output will appear here...</pre>
+            </div>
+
+            <div class="speech-settings card">
+              <h3>Voice Settings</h3>
+              <div class="grid-2col-tight">
+                <div class="form-group">
+                  <label for="voiceSelect">Browser Voice</label>
+                  <select id="voiceSelect">
+                    <option value="">Default browser voice</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="speechRate">Speech Speed: <strong id="speechRateValue">1.0</strong></label>
+                  <input type="range" id="speechRate" min="0.5" max="2" step="0.1" value="1" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="speechPitch">Voice Pitch: <strong id="speechPitchValue">1.0</strong></label>
+                <input type="range" id="speechPitch" min="0.5" max="2" step="0.1" value="1" />
+              </div>
+              <p class="muted-note">
+                Browser text-to-speech reads the generated text aloud. It does not add emotional prosody from activation steering.
+              </p>
             </div>
           </div>
 
@@ -136,7 +242,7 @@
       </div>
     </section>
 
-    <!-- TAB 2: Paired Prompt Vector Builder -->
+    <!-- TAB 3: Paired Prompt Vector Builder -->
     <section id="tab-vectors" class="tab-panel">
       <div class="grid-2col">
         <div class="card">
@@ -199,7 +305,7 @@ I acknowledge your request.</textarea>
       </div>
     </section>
 
-    <!-- TAB 3: Layer Sweep -->
+    <!-- TAB 4: Layer Sweep -->
     <section id="tab-sweep" class="tab-panel">
       <div class="card">
         <h2>Layer Sweep Evaluation</h2>
@@ -280,7 +386,7 @@ I acknowledge your request.</textarea>
       </div>
     </section>
 
-    <!-- TAB 4: Presets Management -->
+    <!-- TAB 5: Presets Management -->
     <section id="tab-presets" class="tab-panel">
       <div class="grid-2col">
         <div class="card">
@@ -342,8 +448,59 @@ I acknowledge your request.</textarea>
       </div>
     </section>
 
-    <!-- TAB 5: Evaluation & Generation History -->
+    <!-- TAB 6: Evaluation & Generation History -->
     <section id="tab-evaluation" class="tab-panel">
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <h2>Task Accuracy Evaluation</h2>
+        <p class="muted-note">
+          Compare generated output with a reference answer using a transparent sequence/token heuristic.
+          This does not understand semantics or alternative valid answers.
+        </p>
+        <div class="form-group">
+          <label for="taskAccuracyPrompt">Task Prompt</label>
+          <input type="text" id="taskAccuracyPrompt" placeholder="When will the package arrive?" />
+        </div>
+        <div class="form-group">
+          <label for="taskAccuracyReference">Reference Answer</label>
+          <textarea id="taskAccuracyReference" rows="3" placeholder="The package will arrive on Friday."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="taskAccuracyGenerated">Generated Output</label>
+          <textarea id="taskAccuracyGenerated" rows="3" placeholder="Paste the generated answer to evaluate."></textarea>
+        </div>
+        <button id="evaluateTaskBtn" class="btn btn-accent">Evaluate Task Accuracy</button>
+        <p id="taskAccuracyNotice" class="muted-note"></p>
+        <div id="taskAccuracyResult" class="eval-summary hidden">
+          <div class="eval-scores">
+            <div>Accuracy Score: <strong id="taskAccuracyScore">-</strong></div>
+            <div>Sequence Ratio: <strong id="taskAccuracySequence">-</strong></div>
+            <div>Token Jaccard: <strong id="taskAccuracyJaccard">-</strong></div>
+          </div>
+          <p id="taskAccuracyLimitations" class="muted-note"></p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="card-header-row">
+          <h2>Task Accuracy History</h2>
+          <button id="refreshTaskAccuracyBtn" class="btn btn-secondary btn-sm">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Prompt</th>
+                <th>Score</th>
+                <th>Sequence</th>
+                <th>Token Jaccard</th>
+              </tr>
+            </thead>
+            <tbody id="taskAccuracyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="card" style="margin-bottom: 1.25rem;">
         <div class="card-header-row">
           <h2>Evaluation Results</h2>
@@ -392,7 +549,7 @@ I acknowledge your request.</textarea>
       </div>
     </section>
 
-    <!-- TAB 6: Documentation & Guide -->
+    <!-- TAB 7: Documentation & Guide -->
     <section id="tab-docs" class="tab-panel">
       <div class="card">
         <h2>How Activation Steering Works</h2>

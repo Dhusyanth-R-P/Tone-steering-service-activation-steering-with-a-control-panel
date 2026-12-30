@@ -119,6 +119,8 @@ def generate_text(
     layer_idx: Optional[int] = None,
     strength: float = 0.0,
     temperature: float = 0.7,
+    top_p: float = 0.95,
+    seed: Optional[int] = None,
     do_sample: bool = False,
 ) -> GenerationResult:
     """Generate text from the model, optionally applying an activation steering hook."""
@@ -135,6 +137,9 @@ def generate_text(
     start_time = time.perf_counter()
 
     with manager.lock:
+        if seed is not None:
+            torch.manual_seed(seed)
+
         layers = manager.get_decoder_layers()
         hook: Optional[SteeringHook] = None
 
@@ -153,8 +158,10 @@ def generate_text(
             "eos_token_id": manager.tokenizer.eos_token_id,
             "do_sample": do_sample,
         }
-        if do_sample and temperature > 0:
-            gen_kwargs["temperature"] = temperature
+        if do_sample:
+            if temperature > 0:
+                gen_kwargs["temperature"] = temperature
+            gen_kwargs["top_p"] = top_p
 
         with torch.no_grad():
             if hook is not None:

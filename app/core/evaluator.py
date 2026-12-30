@@ -10,6 +10,7 @@ Note on limitations:
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,6 +94,12 @@ LIMITATION_NOTE = (
     "Scores use a transparent lexical/stylistic heuristic (keyword markers, "
     "contractions, and punctuation). It is not a trained neural classifier and "
     "does not measure semantic accuracy."
+)
+
+TASK_ACCURACY_LIMITATION_NOTE = (
+    "This score is a transparent lexical/sequence heuristic comparing generated "
+    "output with a reference answer. It does not understand semantics, factual "
+    "correctness, or alternative valid answers."
 )
 
 
@@ -210,4 +217,28 @@ def compare_outputs(normal_text: str, steered_text: str, target_tone: str) -> di
         },
         "method": steered_eval.method,
         "limitations": steered_eval.limitations,
+    }
+
+
+def evaluate_task_accuracy(
+    reference_answer: str,
+    generated_output: str,
+) -> dict[str, Any]:
+    """Compare a generated answer with a reference using sequence and token overlap."""
+    reference = reference_answer.strip().lower()
+    generated = generated_output.strip().lower()
+    sequence_ratio = SequenceMatcher(None, reference, generated).ratio()
+
+    reference_tokens = set(re.findall(r"\b\w+\b", reference))
+    generated_tokens = set(re.findall(r"\b\w+\b", generated))
+    union = reference_tokens | generated_tokens
+    token_jaccard = len(reference_tokens & generated_tokens) / len(union) if union else 0.0
+
+    score = round((0.7 * sequence_ratio) + (0.3 * token_jaccard), 4)
+    return {
+        "score": score,
+        "sequence_ratio": round(sequence_ratio, 4),
+        "token_jaccard": round(token_jaccard, 4),
+        "method": "sequence_and_token_jaccard_v1",
+        "limitations": TASK_ACCURACY_LIMITATION_NOTE,
     }

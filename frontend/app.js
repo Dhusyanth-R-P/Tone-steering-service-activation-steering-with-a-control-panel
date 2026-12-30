@@ -3,7 +3,9 @@
 const state = {
   vectors: [],
   presets: [],
+  history: [],
   lastComparison: null,
+  voices: [],
 };
 
 // DOM helpers
@@ -20,6 +22,67 @@ async function apiFetch(url, options = {}) {
   }
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// Browser Text-to-Speech
+// ---------------------------------------------------------------------------
+  function loadBrowserVoices() {
+    if (!("speechSynthesis" in window)) return;
+    state.voices = window.speechSynthesis.getVoices();
+    $("voiceSelect").innerHTML =
+      `<option value="">Default browser voice</option>` +
+      state.voices.map((voice, index) => `<option value="${index}">${voice.name} (${voice.lang})</option>`).join("");
+  }
+
+  function speakOutput(text, label) {
+    if (!("speechSynthesis" in window)) {
+      alert("This browser does not support text-to-speech.");
+      return;
+    }
+    const cleanText = text.trim();
+    if (!cleanText) {
+      alert(`No ${label} output is available to speak.`);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const selectedIndex = Number($("voiceSelect").value);
+    if ($("voiceSelect").value !== "" && state.voices[selectedIndex]) {
+      utterance.voice = state.voices[selectedIndex];
+    }
+    utterance.rate = Number($("speechRate").value);
+    utterance.pitch = Number($("speechPitch").value);
+    utterance.onstart = () => {
+      $("stopSpeechBtn").disabled = false;
+    };
+    utterance.onend = () => {
+      $("stopSpeechBtn").disabled = true;
+    };
+    utterance.onerror = () => {
+      $("stopSpeechBtn").disabled = true;
+      alert("Browser text-to-speech failed. Try another browser voice.");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  if ("speechSynthesis" in window) {
+    loadBrowserVoices();
+    window.speechSynthesis.onvoiceschanged = loadBrowserVoices;
+  }
+
+  $("speechRate").addEventListener("input", (e) => {
+    $("speechRateValue").textContent = e.target.value;
+  });
+  $("speechPitch").addEventListener("input", (e) => {
+    $("speechPitchValue").textContent = e.target.value;
+  });
+  $("speakNormalBtn").addEventListener("click", () => speakOutput($("normalOutput").textContent, "normal"));
+  $("speakSteeredBtn").addEventListener("click", () => speakOutput($("steeredOutput").textContent, "steered"));
+  $("stopSpeechBtn").addEventListener("click", () => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    $("stopSpeechBtn").disabled = true;
+  });
 
 // ---------------------------------------------------------------------------
 // Tab Navigation
@@ -41,17 +104,22 @@ async function refreshStatus() {
     const health = await apiFetch("/health");
     $("backendStatus").textContent = "Backend: Connected";
     $("backendStatus").className = "badge badge-ok";
+    $("dashboardBackendStatus").textContent = "Connected";
 
     if (health.model_loaded) {
       $("modelStatus").textContent = `Model: ${health.model_name} (${health.device})`;
       $("modelStatus").className = "badge badge-ok";
+      $("dashboardModelStatus").textContent = `${health.model_name} (${health.device})`;
     } else {
       $("modelStatus").textContent = `Model: Not Loaded (${health.model_name})`;
       $("modelStatus").className = "badge badge-warn";
+      $("dashboardModelStatus").textContent = `Not Loaded (${health.model_name})`;
     }
   } catch (err) {
     $("backendStatus").textContent = "Backend: Disconnected";
     $("backendStatus").className = "badge badge-warn";
+    $("dashboardBackendStatus").textContent = "Disconnected";
+    $("dashboardModelStatus").textContent = "Unavailable";
   }
 }
 
@@ -74,6 +142,12 @@ $("loadModelBtn").addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 $("strengthSlider").addEventListener("input", (e) => {
   $("strengthValue").textContent = e.target.value;
+  $("strengthNumber").value = e.target.value;
+});
+
+$("strengthNumber").addEventListener("input", (e) => {
+  $("strengthValue").textContent = e.target.value;
+  $("strengthSlider").value = e.target.value;
 });
 
 $("presetSelect").addEventListener("change", (e) => {
@@ -84,6 +158,7 @@ $("presetSelect").addEventListener("change", (e) => {
   if (preset.vector_id) $("vectorSelect").value = preset.vector_id;
   $("layerInput").value = preset.layer_idx;
   $("strengthSlider").value = preset.strength;
+  $("strengthNumber").value = preset.strength;
   $("strengthValue").textContent = preset.strength;
   $("maxTokensInput").value = preset.max_new_tokens;
 });
@@ -99,6 +174,10 @@ $("clearBtn").addEventListener("click", () => {
   $("steeredMeta").textContent = "Idle";
   $("quickEvalBox").classList.add("hidden");
   $("evaluateCurrentBtn").disabled = true;
+  $("speakNormalBtn").disabled = true;
+  $("speakSteeredBtn").disabled = true;
+  $("stopSpeechBtn").disabled = true;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   state.lastComparison = null;
 });
 
@@ -109,13 +188,18 @@ $("generateBtn").addEventListener("click", async () => {
     return;
   }
 
+  const seedVal = $("seedInput").value.trim();
   const payload = {
     prompt,
     tone: $("toneSelect").value,
     vector_id: $("vectorSelect").value || null,
-    strength: Number($("strengthSlider").value),
+    strength: Number($("strengthNumber").value),
     layer_idx: Number($("layerInput").value),
     max_new_tokens: Number($("maxTokensInput").value),
+    temperature: Number($("temperatureInput").value),
+    top_p: Number($("topPInput").value),
+    seed: seedVal === "" ? null : Number(seedVal),
+    do_sample: $("doSampleToggle").checked,
     steering_enabled: $("steeringEnabled").checked,
     compare_normal: $("compareNormal").checked,
   };
@@ -140,6 +224,8 @@ $("generateBtn").addEventListener("click", async () => {
       $("steeredOutput").textContent = res.steered_output || "(Not applied)";
       $("normalMeta").textContent = res.normal_latency_ms ? `${res.normal_latency_ms} ms` : "Skipped";
       $("steeredMeta").textContent = res.steered_latency_ms ? `${res.steered_latency_ms} ms` : "Skipped";
+      $("speakNormalBtn").disabled = !res.normal_output;
+      $("speakSteeredBtn").disabled = !res.steered_output;
       state.lastComparison = {
         prompt,
         target_tone: payload.tone,
@@ -229,6 +315,8 @@ async function runStreamingGeneration(payload) {
           layer_idx: payload.layer_idx,
           strength: payload.strength,
         };
+        $("speakNormalBtn").disabled = !data.normal_output;
+        $("speakSteeredBtn").disabled = !data.steered_output;
       }
     }
   }
@@ -400,6 +488,13 @@ window.useLayerFromSweep = (layerIdx) => {
 async function loadPresets() {
   const data = await apiFetch("/api/presets");
   state.presets = data.presets || [];
+  $("dashboardPresetCount").textContent = state.presets.length;
+  $("dashboardPresetList").innerHTML =
+    state.presets.length === 0
+      ? `<p class="muted-note">No presets saved yet.</p>`
+      : state.presets
+          .map((p) => `<div><strong>${p.name}</strong><br /><span class="muted-note">${p.target_tone} | L${p.layer_idx} | ${p.measured ? "Measured" : "Unmeasured"}</span></div>`)
+          .join("");
 
   $("presetSelect").innerHTML =
     `<option value="">-- Custom Settings --</option>` +
@@ -525,6 +620,12 @@ async function loadEvaluations() {
 async function loadHistory() {
   const data = await apiFetch("/api/history");
   const rows = data.history || [];
+  state.history = rows;
+  $("dashboardHistoryCount").textContent = rows.length;
+  $("dashboardRecentActivity").innerHTML =
+    rows.length === 0
+      ? `<p class="muted-note">No generation activity yet.</p>`
+      : rows.slice(0, 5).map((h) => `<div><strong>${h.tone || "Custom tone"}</strong><br /><span class="muted-note">${new Date(h.created_at).toLocaleString()} | L${h.layer_idx ?? "-"}</span></div>`).join("");
   $("historyTableBody").innerHTML =
     rows.length === 0
       ? `<tr><td colspan="5" class="muted-note">No generation history yet.</td></tr>`
@@ -550,8 +651,68 @@ $("clearHistoryBtn").addEventListener("click", async () => {
   await loadHistory();
 });
 
+// ---------------------------------------------------------------------------
+// Task Accuracy Evaluation
+// ---------------------------------------------------------------------------
+async function loadTaskAccuracyResults() {
+  const data = await apiFetch("/api/evaluate/task/results");
+  const rows = data.results || [];
+  $("taskAccuracyTableBody").innerHTML =
+    rows.length === 0
+      ? `<tr><td colspan="5" class="muted-note">No task accuracy results yet.</td></tr>`
+      : rows.map((r) => `
+          <tr>
+            <td>${new Date(r.created_at).toLocaleString()}</td>
+            <td>${r.prompt}</td>
+            <td>${r.score}</td>
+            <td>${r.sequence_ratio}</td>
+            <td>${r.token_jaccard}</td>
+          </tr>`).join("");
+}
+
+$("evaluateTaskBtn").addEventListener("click", async () => {
+  const payload = {
+    prompt: $("taskAccuracyPrompt").value.trim(),
+    reference_answer: $("taskAccuracyReference").value.trim(),
+    generated_output: $("taskAccuracyGenerated").value.trim(),
+    save: true,
+  };
+  if (!payload.prompt || !payload.reference_answer || !payload.generated_output) {
+    $("taskAccuracyNotice").textContent = "Prompt, reference answer, and generated output are required.";
+    return;
+  }
+  try {
+    const res = await apiFetch("/api/evaluate/task", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const ev = res.evaluation;
+    $("taskAccuracyScore").textContent = ev.score;
+    $("taskAccuracySequence").textContent = ev.sequence_ratio;
+    $("taskAccuracyJaccard").textContent = ev.token_jaccard;
+    $("taskAccuracyLimitations").textContent = ev.limitations;
+    $("taskAccuracyResult").classList.remove("hidden");
+    $("taskAccuracyNotice").textContent = "Task accuracy result saved.";
+    await loadTaskAccuracyResults();
+  } catch (err) {
+    $("taskAccuracyNotice").textContent = `Error: ${err.message}`;
+  }
+});
+
+$("refreshTaskAccuracyBtn").addEventListener("click", loadTaskAccuracyResults);
+
+document.querySelectorAll("[data-open-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((tab) => tab.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.remove("active"));
+    const tab = document.querySelector(`.tab[data-tab="${btn.dataset.openTab}"]`);
+    tab.classList.add("active");
+    $(`tab-${btn.dataset.openTab}`).classList.add("active");
+  });
+});
+
 // Initial load
 (async function init() {
-  await refreshStatus();
-  await Promise.all([loadVectors(), loadPresets(), loadEvaluations(), loadHistory()]);
+  await Promise.all([refreshStatus(), loadPresets(), loadHistory()]);
+  await Promise.all([loadVectors(), loadEvaluations(), loadTaskAccuracyResults()]);
 })();

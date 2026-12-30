@@ -27,6 +27,8 @@ class SteeringApplyRequest(BaseModel):
     layer_idx: Optional[int] = Field(default=None, ge=0)
     max_new_tokens: int = Field(default=128, ge=1, le=512)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    seed: Optional[int] = Field(default=None, ge=0)
     do_sample: bool = Field(default=False)
 
 
@@ -37,12 +39,15 @@ class GenerateRequest(BaseModel):
     tone: Optional[str] = Field(default=None, max_length=50)
     vector_id: Optional[str] = Field(default=None)
     preset_id: Optional[int] = Field(default=None, ge=1)
-    strength: float = Field(default=1.5, ge=-10.0, le=10.0)
+    preset_name: Optional[str] = Field(default=None, max_length=80)
+    strength: Optional[float] = Field(default=None, ge=-10.0, le=10.0)
     layer_idx: Optional[int] = Field(default=None, ge=0)
     max_new_tokens: int = Field(default=128, ge=1, le=512)
     steering_enabled: bool = Field(default=True)
     compare_normal: bool = Field(default=True)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    seed: Optional[int] = Field(default=None, ge=0)
     do_sample: bool = Field(default=False)
 
 
@@ -100,4 +105,13 @@ class EvaluateRequest(BaseModel):
     vector_id: str = Field(default="")
     layer_idx: Optional[int] = Field(default=None, ge=0)
     strength: float = Field(default=0.0)
+    save: bool = Field(default=True)
+
+
+class TaskAccuracyRequest(BaseModel):
+    """Request payload for comparing generated output with a reference answer."""
+
+    prompt: str = Field(..., min_length=1, max_length=4000)
+    reference_answer: str = Field(..., min_length=1, max_length=10000)
+    generated_output: str = Field(..., min_length=1, max_length=10000)
     save: bool = Field(default=True)

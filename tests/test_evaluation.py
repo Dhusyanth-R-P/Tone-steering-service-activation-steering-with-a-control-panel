@@ -1,6 +1,6 @@
 """Unit tests for the lexical/stylistic tone evaluation module."""
 
-from app.core.evaluator import compare_outputs, evaluate_tone
+from app.core.evaluator import compare_outputs, evaluate_task_accuracy, evaluate_tone
 
 
 def test_evaluate_friendly_vs_formal_text():
@@ -29,3 +29,14 @@ def test_evaluate_empty_text():
     res = evaluate_tone("   ", "Friendly")
     assert res.score == 0.0
     assert res.word_count == 0
+
+
+def test_evaluate_task_accuracy_reference_match():
+    reference = "The package will arrive on Friday."
+    exact = evaluate_task_accuracy(reference, reference)
+    similar = evaluate_task_accuracy(reference, "It should arrive Friday.")
+    different = evaluate_task_accuracy(reference, "The weather is sunny.")
+
+    assert exact["score"] == 1.0
+    assert similar["score"] > different["score"]
+    assert "does not understand semantics" in exact["limitations"]

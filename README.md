@@ -1,3 +1,13 @@
+---
+title: Tone Steering Service
+emoji: 🎛️
+colorFrom: blue
+colorTo: emerald
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Tone Steering Service — Activation Steering with a Control Panel
 
 A local, CPU-compatible web application for controlling the writing tone of a language model (`Qwen/Qwen2.5-0.5B-Instruct`) using **real PyTorch activation steering** rather than prompt engineering.

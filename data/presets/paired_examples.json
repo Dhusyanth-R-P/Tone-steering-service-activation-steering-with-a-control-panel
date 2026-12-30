@@ -1,48 +1,56 @@
 {
   "presets": [
     {
-      "name": "Friendly",
-      "description": "Warm, approachable, conversational tone contrasted against Formal tone.",
-      "target_tone": "Friendly",
-      "contrast_tone": "Formal",
-      "target_examples": [
-        "Hey! Great to see you. How can I help?",
-        "That's awesome! Let's work on it together.",
-        "No worries, I can help you with that!",
-        "Hi there! I'd love to walk you through this step by step.",
-        "Thanks so much for reaching out! Let's get this sorted out."
-      ],
-      "contrast_examples": [
-        "Greetings. How may I assist you?",
-        "Please proceed with the requested task.",
-        "I acknowledge your request.",
-        "I will now provide an explanation of the procedure.",
-        "Thank you for your correspondence. We shall address this matter."
-      ],
-      "suggested_layers": [4, 8, 12, 16],
-      "suggested_strengths": [0.5, 1.0, 1.5, 2.0]
-    },
-    {
       "name": "Formal",
-      "description": "Polite, structured, professional tone contrasted against Casual/Friendly tone.",
+      "description": "Polite, structured, formal tone contrasted against Casual tone.",
       "target_tone": "Formal",
-      "contrast_tone": "Friendly",
+      "contrast_tone": "Casual",
       "target_examples": [
         "Greetings. How may I assist you today?",
         "I acknowledge your request and will provide a thorough response.",
         "Please allow me to clarify the relevant details regarding your inquiry.",
-        "Thank you for your patience. We shall resolve this promptly.",
-        "Kindly review the following information at your convenience."
+        "Thank you for your patience. We shall resolve this matter promptly.",
+        "Kindly review the following information at your earliest convenience.",
+        "I would be pleased to explain the procedure in a clear and structured manner.",
+        "Please accept my apologies for any inconvenience this delay may have caused."
       ],
       "contrast_examples": [
         "Hey! What's up, how can I help?",
         "Gotcha, let me check that out for you right away!",
         "Sure thing! Here's the quick rundown on what's going on.",
         "Thanks for hanging in there! We'll fix this super fast.",
-        "Check this out whenever you get a sec!"
+        "Check this out whenever you get a sec!",
+        "No worries, let me break this down for you real quick.",
+        "Sorry about the wait! Let's get that sorted out."
       ],
-      "suggested_layers": [4, 8, 12, 16],
-      "suggested_strengths": [0.5, 1.0, 1.5, 2.0]
+      "suggested_layers": [8, 12, 16],
+      "suggested_strengths": [0.5, 1.0, 1.5]
+    },
+    {
+      "name": "Casual",
+      "description": "Relaxed, conversational, everyday tone contrasted against Formal tone.",
+      "target_tone": "Casual",
+      "contrast_tone": "Formal",
+      "target_examples": [
+        "Hey! What's up, how can I help?",
+        "Gotcha, let me check that out for you right away!",
+        "Sure thing! Here's the quick rundown on what's going on.",
+        "Thanks for hanging in there! We'll fix this super fast.",
+        "Check this out whenever you get a sec!",
+        "No worries, let me break this down for you real quick.",
+        "Sorry about the wait! Let's get that sorted out."
+      ],
+      "contrast_examples": [
+        "Greetings. How may I assist you today?",
+        "I acknowledge your request and will provide a thorough response.",
+        "Please allow me to clarify the relevant details regarding your inquiry.",
+        "Thank you for your patience. We shall resolve this matter promptly.",
+        "Kindly review the following information at your earliest convenience.",
+        "I would be pleased to explain the procedure in a clear and structured manner.",
+        "Please accept my apologies for any inconvenience this delay may have caused."
+      ],
+      "suggested_layers": [8, 12, 16],
+      "suggested_strengths": [0.5, 1.0, 1.5]
     }
   ]
 }
