@@ -1,0 +1,15 @@
+# Core ML & Transformers (CPU-compatible)
+torch>=2.5.1
+transformers>=4.46.3
+
+# Backend & API
+fastapi>=0.115.6
+uvicorn[standard]>=0.34.0
+pydantic>=2.10.4
+pydantic-settings>=2.6.0
+PyYAML>=6.0.2
+python-dotenv>=1.0.1
+
+# Testing
+pytest>=8.3.4
+httpx>=0.28.1

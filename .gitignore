@@ -1,0 +1,21 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Environment & local secrets
+.env
+
+# Local database & generated artifacts
+storage/*.db
+storage/*.sqlite3*
+storage/vectors/*
+storage/presets/*
+!storage/.gitkeep
+
+# Caches & archives
+.cache/
+*.zip

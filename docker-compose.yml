@@ -1,0 +1,19 @@
+services:
+  tone-steering:
+    build: .
+    container_name: tone-steering-service
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - MODEL_NAME=Qwen/Qwen2.5-0.5B-Instruct
+      - DEVICE=cpu
+      - HOST=0.0.0.0
+      - PORT=8000
+    volumes:
+      - ./storage:/app/storage
+      - ./data:/app/data
+      - hf-cache:/root/.cache/huggingface
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
