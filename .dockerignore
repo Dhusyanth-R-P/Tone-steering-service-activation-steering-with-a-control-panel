@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+storage/*.db
+storage/*.sqlite3*
+storage/vectors/*
+storage/presets/*
+*.zip
+.cache/
+.git/

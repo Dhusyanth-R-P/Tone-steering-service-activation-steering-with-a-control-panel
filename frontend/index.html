@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tone Steering Service — Activation Steering Control Panel</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>Tone Steering Service</h1>
+      <span class="subtitle">Activation Steering Control Panel</span>
+    </div>
+    <div class="topbar-status">
+      <span id="backendStatus" class="badge badge-neutral">Backend: Checking...</span>
+      <span id="modelStatus" class="badge badge-neutral">Model: Not Loaded</span>
+      <button id="loadModelBtn" class="btn btn-secondary btn-sm">Load Model</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="playground">Playground &amp; Comparison</button>
+      <button class="tab" data-tab="vectors">Vector Builder</button>
+      <button class="tab" data-tab="sweep">Layer Sweep</button>
+      <button class="tab" data-tab="presets">Presets</button>
+      <button class="tab" data-tab="evaluation">Evaluation &amp; History</button>
+      <button class="tab" data-tab="docs">Docs &amp; Guide</button>
+    </nav>
+
+    <!-- TAB 1: Playground & Output Comparison -->
+    <section id="tab-playground" class="tab-panel active">
+      <div class="grid-2col">
+        <!-- Left: Prompt & Controls -->
+        <div class="card">
+          <h2>Prompt &amp; Steering Controls</h2>
+
+          <div class="form-group">
+            <label for="presetSelect">Load Preset (optional)</label>
+            <select id="presetSelect">
+              <option value="">-- Custom Settings --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="promptInput">Prompt</label>
+            <textarea id="promptInput" rows="4" placeholder="Enter your prompt here, e.g.: My order has not arrived yet. Can you help?"></textarea>
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="toneSelect">Target Tone</label>
+              <select id="toneSelect">
+                <option value="Friendly">Friendly</option>
+                <option value="Formal">Formal</option>
+                <option value="Professional">Professional</option>
+                <option value="Casual">Casual</option>
+                <option value="Confident">Confident</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="vectorSelect">Steering Vector</label>
+              <select id="vectorSelect">
+                <option value="">-- None (Unsteered only) --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="strengthSlider">
+              Steering Strength: <strong id="strengthValue">1.5</strong>
+            </label>
+            <input type="range" id="strengthSlider" min="-5" max="5" step="0.25" value="1.5" />
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="layerInput">Layer Index</label>
+              <input type="number" id="layerInput" min="0" max="32" value="8" />
+            </div>
+
+            <div class="form-group">
+              <label for="maxTokensInput">Max New Tokens</label>
+              <input type="number" id="maxTokensInput" min="8" max="512" value="96" />
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <label><input type="checkbox" id="steeringEnabled" checked /> Enable Activation Steering</label>
+            <label><input type="checkbox" id="compareNormal" checked /> Compare with Normal Output</label>
+            <label><input type="checkbox" id="streamToggle" checked /> Stream Tokens (SSE)</label>
+          </div>
+
+          <div class="btn-row">
+            <button id="generateBtn" class="btn btn-primary">Generate</button>
+            <button id="clearBtn" class="btn btn-secondary">Clear</button>
+            <button id="evaluateCurrentBtn" class="btn btn-accent" disabled>Evaluate Outputs</button>
+          </div>
+          <p id="generationNotice" class="muted-note"></p>
+        </div>
+
+        <!-- Right: Output Comparison -->
+        <div class="card">
+          <h2>Output Comparison</h2>
+          <div class="comparison-stack">
+            <div class="output-box">
+              <div class="output-header">
+                <h3>Normal Model Output</h3>
+                <span id="normalMeta" class="badge badge-neutral">Idle</span>
+              </div>
+              <pre id="normalOutput" class="output-content">Normal output will appear here...</pre>
+            </div>
+
+            <div class="output-box output-box-steered">
+              <div class="output-header">
+                <h3>Steered Model Output</h3>
+                <span id="steeredMeta" class="badge badge-neutral">Idle</span>
+              </div>
+              <pre id="steeredOutput" class="output-content">Steered output will appear here...</pre>
+            </div>
+          </div>
+
+          <div id="quickEvalBox" class="eval-summary hidden">
+            <h4>Tone Evaluation Result</h4>
+            <div class="eval-scores">
+              <div>Normal Score: <strong id="evalNormalScore">-</strong></div>
+              <div>Steered Score: <strong id="evalSteeredScore">-</strong></div>
+              <div>Delta: <strong id="evalDelta">-</strong></div>
+            </div>
+            <p id="evalLimitations" class="muted-note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Paired Prompt Vector Builder -->
+    <section id="tab-vectors" class="tab-panel">
+      <div class="grid-2col">
+        <div class="card">
+          <h2>Build Steering Vector from Paired Examples</h2>
+          <p class="muted-note">
+            Formula: <code>Steering Vector = Mean(Target Activations) - Mean(Contrast Activations)</code>
+          </p>
+
+          <div class="form-group">
+            <label for="vecName">Vector Name</label>
+            <input type="text" id="vecName" placeholder="e.g. Friendly vs Formal L8" />
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="vecTargetTone">Target Tone</label>
+              <input type="text" id="vecTargetTone" value="Friendly" />
+            </div>
+            <div class="form-group">
+              <label for="vecContrastTone">Contrast Tone</label>
+              <input type="text" id="vecContrastTone" value="Formal" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="vecTargetExamples">Target Examples (one per line)</label>
+            <textarea id="vecTargetExamples" rows="4">Hey! Great to see you. How can I help?
+That's awesome! Let's work on it together.
+No worries, I can help you with that!</textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="vecContrastExamples">Contrast Examples (one per line)</label>
+            <textarea id="vecContrastExamples" rows="4">Greetings. How may I assist you?
+Please proceed with the requested task.
+I acknowledge your request.</textarea>
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="vecLayer">Target Layer Index</label>
+              <input type="number" id="vecLayer" min="0" max="32" value="8" />
+            </div>
+            <div class="form-group checkbox-align">
+              <label><input type="checkbox" id="vecNormalize" checked /> L2-Normalize Vector</label>
+            </div>
+          </div>
+
+          <button id="buildVectorBtn" class="btn btn-primary">Build &amp; Save Vector</button>
+          <p id="vectorBuildNotice" class="muted-note"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Saved Steering Vectors</h2>
+            <button id="refreshVectorsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="vectorsList" class="list-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Layer Sweep -->
+    <section id="tab-sweep" class="tab-panel">
+      <div class="card">
+        <h2>Layer Sweep Evaluation</h2>
+        <p class="muted-note">
+          Test multiple decoder layers to observe how steering affects tone at each layer.
+        </p>
+
+        <div class="grid-2col">
+          <div>
+            <div class="form-group">
+              <label for="sweepPrompt">Test Prompt</label>
+              <input type="text" id="sweepPrompt" value="My order is delayed. What should I do?" />
+            </div>
+            <div class="grid-2col-tight">
+              <div class="form-group">
+                <label for="sweepTargetTone">Target Tone</label>
+                <input type="text" id="sweepTargetTone" value="Friendly" />
+              </div>
+              <div class="form-group">
+                <label for="sweepContrastTone">Contrast Tone</label>
+                <input type="text" id="sweepContrastTone" value="Formal" />
+              </div>
+            </div>
+            <div class="grid-2col-tight">
+              <div class="form-group">
+                <label for="sweepLayers">Layers (comma-separated)</label>
+                <input type="text" id="sweepLayers" value="4, 8, 12, 16" />
+              </div>
+              <div class="form-group">
+                <label for="sweepStrength">Strength</label>
+                <input type="number" id="sweepStrength" step="0.25" value="1.5" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-group">
+              <label for="sweepTargetExamples">Target Examples (one per line)</label>
+              <textarea id="sweepTargetExamples" rows="3">Hey! Great to see you. How can I help?
+That's awesome! Let's work on it together.
+No worries, I can help you with that!</textarea>
+            </div>
+            <div class="form-group">
+              <label for="sweepContrastExamples">Contrast Examples (one per line)</label>
+              <textarea id="sweepContrastExamples" rows="3">Greetings. How may I assist you?
+Please proceed with the requested task.
+I acknowledge your request.</textarea>
+            </div>
+          </div>
+        </div>
+
+        <button id="runSweepBtn" class="btn btn-primary">Run Layer Sweep</button>
+        <p id="sweepNotice" class="muted-note"></p>
+
+        <div id="sweepResultsContainer" class="hidden" style="margin-top: 1rem;">
+          <h3>Baseline Output (Score: <span id="sweepBaselineScore">-</span>)</h3>
+          <pre id="sweepBaselineOutput" class="output-content"></pre>
+          <p id="sweepRecommendedNote" class="badge badge-accent" style="margin: 0.75rem 0; display: inline-block;"></p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Layer</th>
+                  <th>Vector Norm</th>
+                  <th>Normal Score</th>
+                  <th>Steered Score</th>
+                  <th>Delta</th>
+                  <th>Latency (ms)</th>
+                  <th>Steered Output</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="sweepTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Presets Management -->
+    <section id="tab-presets" class="tab-panel">
+      <div class="grid-2col">
+        <div class="card">
+          <h2 id="presetFormTitle">Create Tone Preset</h2>
+          <input type="hidden" id="editingPresetId" value="" />
+
+          <div class="form-group">
+            <label for="presetName">Preset Name</label>
+            <input type="text" id="presetName" placeholder="e.g. Friendly Support" />
+          </div>
+          <div class="form-group">
+            <label for="presetDesc">Description</label>
+            <input type="text" id="presetDesc" placeholder="Short description of this preset" />
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="presetTone">Target Tone</label>
+              <input type="text" id="presetTone" value="Friendly" />
+            </div>
+            <div class="form-group">
+              <label for="presetContrast">Contrast Tone</label>
+              <input type="text" id="presetContrast" value="Formal" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="presetVectorId">Steering Vector</label>
+            <select id="presetVectorId">
+              <option value="">-- Select Vector --</option>
+            </select>
+          </div>
+
+          <div class="grid-2col-tight">
+            <div class="form-group">
+              <label for="presetLayer">Layer Index</label>
+              <input type="number" id="presetLayer" min="0" max="32" value="8" />
+            </div>
+            <div class="form-group">
+              <label for="presetStrength">Strength</label>
+              <input type="number" id="presetStrength" step="0.25" value="1.5" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="savePresetBtn" class="btn btn-primary">Save Preset</button>
+            <button id="cancelPresetEditBtn" class="btn btn-secondary hidden">Cancel Edit</button>
+          </div>
+          <p id="presetNotice" class="muted-note"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Saved Presets</h2>
+            <button id="refreshPresetsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="presetsList" class="list-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: Evaluation & Generation History -->
+    <section id="tab-evaluation" class="tab-panel">
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="card-header-row">
+          <h2>Evaluation Results</h2>
+          <button id="refreshEvalBtn" class="btn btn-secondary btn-sm">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Tone</th>
+                <th>Layer / Strength</th>
+                <th>Normal Score</th>
+                <th>Steered Score</th>
+                <th>Delta</th>
+                <th>Prompt</th>
+              </tr>
+            </thead>
+            <tbody id="evalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h2>Generation History</h2>
+          <div>
+            <button id="refreshHistoryBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            <button id="clearHistoryBtn" class="btn btn-danger btn-sm">Clear History</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Prompt</th>
+                <th>Tone / Layer / Strength</th>
+                <th>Normal Output</th>
+                <th>Steered Output</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: Documentation & Guide -->
+    <section id="tab-docs" class="tab-panel">
+      <div class="card">
+        <h2>How Activation Steering Works</h2>
+        <p>
+          Unlike prompt engineering (which adds instructions to your input text),
+          <strong>activation steering</strong> modifies the language model's internal hidden states
+          inside a chosen decoder layer during generation using a PyTorch forward hook:
+        </p>
+        <ul>
+          <li><code>Steering Vector = Average Activation(Target Tone) - Average Activation(Contrast Tone)</code></li>
+          <li><code>Steered Activation = Original Activation + (Steering Strength * Steering Vector)</code></li>
+        </ul>
+        <p class="muted-note">
+          After generation completes, the PyTorch hook is immediately removed so future generations remain clean.
+        </p>
+
+        <h3>Step-by-Step Guide</h3>
+        <ol>
+          <li><strong>Build a Steering Vector</strong>: Open the <em>Vector Builder</em> tab, provide paired target and contrast examples, pick a layer (e.g., <code>8</code>), and click <em>Build &amp; Save Vector</em>.</li>
+          <li><strong>Run a Layer Sweep</strong>: Open the <em>Layer Sweep</em> tab to test multiple layers (e.g., <code>4, 8, 12, 16</code>) and click <em>Use Layer</em> on the best result.</li>
+          <li><strong>Compare Outputs</strong>: In <em>Playground &amp; Comparison</em>, select your vector, adjust <em>Steering Strength</em> (try <code>1.0</code> to <code>2.0</code>), and click <em>Generate</em> to see Normal vs. Steered outputs side by side.</li>
+          <li><strong>Evaluate &amp; Save Presets</strong>: Click <em>Evaluate Outputs</em> to record lexical tone scores, and save tested configurations in the <em>Presets</em> tab.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
