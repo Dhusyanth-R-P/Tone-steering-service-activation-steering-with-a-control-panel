@@ -101,6 +101,19 @@ def init_db(db_path: Path = settings.database_path) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS task_accuracy_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prompt TEXT NOT NULL,
+                reference_answer TEXT NOT NULL,
+                generated_output TEXT NOT NULL,
+                score REAL NOT NULL,
+                sequence_ratio REAL NOT NULL,
+                token_jaccard REAL NOT NULL,
+                method TEXT NOT NULL,
+                limitations TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS model_config (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
